@@ -81,6 +81,16 @@ LEGAL_KNOWLEDGE = [
             "public interest (Winter v. Natural Resources Defense Council, 2008)."
         ),
     },
+    {
+        "id": "labor_law",
+        "keywords": ["lao động", "sa thải", "hợp đồng lao động", "labor", "termination"],
+        "text": (
+            "Theo Bộ luật Lao động Việt Nam 2019, người sử dụng lao động có thể "
+            "đơn phương chấm dứt hợp đồng trong các trường hợp: (1) người lao động "
+            "thường xuyên không hoàn thành công việc; (2) bị ốm đau, tai nạn đã điều trị "
+            "12 tháng chưa khỏi; (3) thiên tai, hỏa hoạn; (4) người lao động đủ tuổi nghỉ hưu."
+        ),
+    },
 ]
 
 
@@ -89,12 +99,30 @@ LEGAL_KNOWLEDGE = [
 # ---------------------------------------------------------------------------
 
 @tool
+def check_statute_of_limitations(case_type: str) -> str:
+    """Kiểm tra thời hiệu khởi kiện theo loại vụ án.
+    
+    Args:
+        case_type: Loại vụ án (contract, tort, property)
+    """
+    limits = {
+        "contract": "4 năm (UCC § 2-725)",
+        "tort": "2-3 năm tùy bang",
+        "property": "5 năm",
+    }
+    return limits.get(case_type.lower(), "Không xác định")
+
+
+@tool
 def search_legal_database(query: str) -> str:
     """Search the legal knowledge base for relevant statutes, case law, and legal principles."""
-    query_words = set(query.lower().split())
+    query_lower = query.lower()
+    query_words = set(query_lower.split())
     scored = []
     for entry in LEGAL_KNOWLEDGE:
         overlap = len(query_words & set(entry["keywords"]))
+        if any(kw in query_lower for kw in entry["keywords"]):
+            overlap += 5
         if overlap > 0:
             scored.append((overlap, entry))
     scored.sort(key=lambda x: x[0], reverse=True)
@@ -135,9 +163,9 @@ def calculate_damages(breach_type: str, contract_value: float) -> str:
     )
 
 
-TOOLS = [search_legal_database, calculate_damages]
+TOOLS = [search_legal_database, calculate_damages, check_statute_of_limitations]
 
-QUESTION = "What are the legal consequences if a company breaches a non-disclosure agreement?"
+QUESTION = "Theo luật lao động, khi nào công ty được sa thải hoặc đơn phương chấm dứt hợp đồng, và thời hiệu khởi kiện cho các tranh chấp hợp đồng là bao lâu?"
 
 
 async def main():
@@ -161,9 +189,10 @@ async def main():
     messages = [
         SystemMessage(
             content=(
-                "You are a legal expert with access to a legal knowledge base and a damage "
-                "calculator. Use the tools provided to ground your analysis in specific statutes "
-                "and case law. Always search the database before answering. "
+                "You are a legal expert with access to a legal knowledge base, a damage "
+                "calculator, and a statute of limitations checker. Use the tools provided to ground "
+                "your analysis in specific statutes and case law. Always search the database or use "
+                "appropriate tools before answering. Answer in the language of the question. "
                 "Keep your final response under 400 words."
             )
         ),
